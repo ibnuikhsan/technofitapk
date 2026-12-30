@@ -1,0 +1,102 @@
+// Alat bersama: sambungan database, penulisan HTML yang aman, format, dan unggah gambar.
+const K = window.TECHNOFIT || {};
+export const tersambung = /^https?:\/\//.test(K.alamat || '') && !!K.kunci;
+export const sb = tersambung ? window.supabase.createClient(K.alamat.trim().replace(/\/+$/, ''), K.kunci.trim(), { auth: { flowType: 'pkce' } }) : null;
+
+/** Kesalahan yang teksnya memang untuk dibaca pengguna. */
+export class Galat extends Error { constructor(teks, jenis = '') { super(teks); this.jenis = jenis; } }
+
+/** Memanggil fungsi di database. Aturan toko diperiksa di sana, bukan di browser. */
+export async function panggil(nama, isi = {}) {
+  const { data, error } = await sb.rpc(nama, isi);
+  if (!error) return data;
+  if (error.code === 'P0001') throw new Galat(error.message, error.hint || 'aturan');
+  if (['PGRST202', 'PGRST205', '3F000'].includes(error.code)) throw new Galat('Database belum disiapkan.', 'skema');
+  if (error.code === 'PGRST301' || error.code === 'PGRST303' || error.code === '42501') throw new Galat('Sesi Anda berakhir. Masuk lagi.', 'masuk');
+  if (!navigator.onLine || !error.code) throw new Galat('Tidak tersambung ke Techno Fit. Periksa internet Anda, lalu coba lagi.', 'luring');
+  console.error(nama, error);
+  throw new Galat('Ada gangguan di server. Data Anda tidak berubah. Coba lagi sebentar lagi.', 'server');
+}
+
+// ---------- HTML ----------
+class Html { constructor(s) { this.s = s; } toString() { return this.s; } }
+const ganti = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+const jadi = v => v == null || v === false || v === true ? '' : v instanceof Html ? v.s : Array.isArray(v) ? v.map(jadi).join('') : String(v).replace(/[&<>"']/g, c => ganti[c]);
+/** Semua nilai yang disisipkan otomatis diamankan, kecuali hasil h`` lain. */
+export const h = (potong, ...nilai) => new Html(potong.reduce((s, p, i) => s + jadi(nilai[i - 1]) + p));
+
+const GAMBAR_IKON = {
+  beranda: 'M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z', katalog: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
+  keranjang: 'M5 8h14l1 12H4zM8.500 8V7a3.500 3.500 0 0 1 7 0v1', pesanan: 'M4 7.500 12 3l8 4.500v9L12 21l-8-4.500zM4 7.500l8 4.500 8-4.500M12 12v9',
+  akun: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.500 20.500c1-4 4-5.500 7.500-5.500s6.500 1.500 7.500 5.500', cari: 'M10.500 17a6.500 6.500 0 1 0 0-13 6.500 6.500 0 0 0 0 13zM15.500 15.500 20 20',
+  kiri: 'M19 12H5M11 6l-6 6 6 6', kanan: 'M5 12h14M13 6l6 6-6 6', tutup: 'M6 6l12 12M18 6 6 18',
+  Kaos: 'M8.500 4 3 7l2 4 2-1v10h10V10l2 1 2-4-5.500-3c-1 2-6 2-7 0z', Hoodie: 'M8 7.500C8 4.500 9.500 3 12 3s4 1.500 4 4.500L20 9l1 10h-3v2H6v-2H3L4 9zM8 7.500c1 2 2.500 3 4 3.500 1.500-.5 3-1.500 4-3.500M9 16h6',
+  Jaket: 'M9 4 4.500 6 3 19h3v1h12v-1h3L19.500 6 15 4l-3 3zM12 7v13M8.500 13v3M15.500 13v3', Kemeja: 'M9 4 3 7l2 4.500 2-1V20h10v-9.500l2 1L21 7l-6-3-3 3zM12 7v13M9 4l1 5 2-2 2 2 1-5',
+  Celana: 'M7 3h10l2 18h-5l-2-11-2 11H5zM6.700 6h10.600', Topi: 'M5 15c0-6 3-9 7-9s7 3 7 9M2.500 18c2-3 6-4 9.500-4s7.500 1 9.500 4c-3-1.300-6-2-9.500-2s-6.500.7-9.500 2zM12 6V4.500',
+};
+export const ikon = n => h`<svg class="ikon" viewBox="0 0 24 24" aria-hidden="true"><path d="${GAMBAR_IKON[n]}"/></svg>`;
+
+export const KATEGORI = ['Kaos', 'Hoodie', 'Jaket', 'Kemeja', 'Celana', 'Topi'];
+export const WILAYAH = { semarang: 'Kota Semarang', jawa: 'Pulau Jawa', luar: 'Luar Pulau Jawa' };
+export const ALASAN_RETUR = ['Ukuran tidak pas', 'Barang cacat atau rusak', 'Barang tidak sesuai pesanan'];
+const STATUS = {
+  menunggu_bayar: 'Menunggu pembayaran', diperiksa: 'Pembayaran diperiksa', lunas: 'Lunas', batal: 'Dibatalkan', diproses: 'Sedang disiapkan', dikirim: 'Dikirim', selesai: 'Selesai',
+  dikembalikan: 'Dana dikembalikan', menunggu: 'Menunggu kurasi', tayang: 'Tayang', ditolak: 'Ditolak', arsip: 'Diarsipkan', disetujui: 'Disetujui', diajukan: 'Diajukan', dikirim_balik: 'Dikirim balik',
+};
+export const lencana = s => h`<span class="status s-${s}">${STATUS[s] || s}</span>`;
+
+// ---------- Format ----------
+export const rp = n => 'Rp' + Math.round(+n || 0).toLocaleString('id-ID');
+export const cm = n => String(+n).replace('.', ',');
+export const bintang = n => '★'.repeat(n) + '☆'.repeat(5 - n);
+const BULAN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+const wib = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+/** Tanggal WIB berbentuk 2026-12-30, dari waktu database. */
+export const hari = w => { const b = Object.fromEntries(wib.formatToParts(new Date(w)).map(p => [p.type, p.value])); return { tanggal: `${b.year}-${b.month}-${b.day}`, jam: `${b.hour}.${b.minute}` }; };
+export const tglSaja = t => { const [y, m, d] = t.split('-').map(Number); return `${d} ${BULAN[m - 1]} ${y}`; };
+export const tgl = (w, jam = true) => { if (!w) return '-'; const x = hari(w); return tglSaja(x.tanggal) + (jam ? `, ${x.jam}` : ''); };
+
+// ---------- Gambar ----------
+export const gambar = g => g.startsWith('awal/') ? `img/potong/${g.slice(5)}.webp` : `${K.alamat.trim().replace(/\/+$/, '')}/storage/v1/object/public/produk/${g.split('/').map(encodeURIComponent).join('/')}`;
+/** Gambar tanpa latar: ilustrasi awal, atau unggahan transparan (nama berkasnya diawali "p-"). */
+export const tanpaLatar = g => g.startsWith('awal/') || /\/p-[^/]+$/.test(g);
+export const kelasFoto = g => tanpaLatar(g) ? 'potong' : 'penuh';
+
+/** Mengecilkan dan menulis ulang gambar. Data lokasi di foto ikut hilang, dan berkas yang bukan gambar ditolak. */
+export async function siapkanGambar(berkas) {
+  if (!berkas || !berkas.size) throw new Galat('Pilih gambarnya dulu.');
+  if (berkas.size > 20 * 1024 * 1024) throw new Galat('Ukuran gambar maksimal 20 MB.');
+  const alamat = URL.createObjectURL(berkas), img = new Image();
+  try {
+    img.src = alamat;
+    await img.decode();
+  } catch { throw new Galat('Gambar harus berformat JPG, PNG, atau WebP.'); } finally { setTimeout(() => URL.revokeObjectURL(alamat), 1000); }
+  const skala = Math.min(1, 1400 / Math.max(img.naturalWidth, img.naturalHeight)), kanvas = document.createElement('canvas');
+  kanvas.width = Math.max(1, Math.round(img.naturalWidth * skala)); kanvas.height = Math.max(1, Math.round(img.naturalHeight * skala));
+  const c = kanvas.getContext('2d', { willReadFrequently: true });
+  c.drawImage(img, 0, 0, kanvas.width, kanvas.height);
+  const titik = c.getImageData(0, 0, kanvas.width, kanvas.height).data;
+  let bening = 0;
+  for (let i = 3; i < titik.length; i += 4) if (titik[i] < 128) bening++;
+  const transparan = bening > titik.length / 4 * .05;
+  if (!transparan) { c.globalCompositeOperation = 'destination-over'; c.fillStyle = '#fff'; c.fillRect(0, 0, kanvas.width, kanvas.height); }
+  const blob = await new Promise(r => kanvas.toBlob(r, transparan ? 'image/webp' : 'image/jpeg', .88));
+  if (!blob || blob.size > 4 * 1024 * 1024) throw new Galat('Gambar masih terlalu besar. Pilih gambar yang lebih kecil.');
+  return { blob, transparan };
+}
+export async function unggah(berkas, wadah) {
+  const { blob, transparan } = await siapkanGambar(berkas);
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) throw new Galat('Masuk dulu untuk melanjutkan.', 'masuk');
+  const acak = [...crypto.getRandomValues(new Uint8Array(16))].map(x => x.toString(16).padStart(2, '0')).join('');
+  const nama = `${session.user.id}/${transparan ? 'p-' : ''}${acak}.${{ 'image/webp': 'webp', 'image/png': 'png' }[blob.type] || 'jpg'}`;
+  const { error } = await sb.storage.from(wadah).upload(nama, blob, { contentType: blob.type, cacheControl: '31536000' });
+  if (error) { console.error(error); throw new Galat('Gambar gagal diunggah. Periksa internet Anda, lalu coba lagi.'); }
+  return nama;
+}
+/** Alamat sementara (1 jam) untuk bukti transfer dan foto retur. */
+export async function alamatPribadi(daftar) {
+  if (!daftar.length) return {};
+  const { data } = await sb.storage.from('privat').createSignedUrls(daftar, 3600);
+  return Object.fromEntries((data || []).map(d => [d.path, d.signedUrl]));
+}
