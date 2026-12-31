@@ -1,5 +1,5 @@
 // Halaman pembeli: beranda, katalog, produk, keranjang, pesanan, akun, dan cara instal.
-import { sb, panggil, h, ikon, rp, cm, tgl, bintang, gambar, tanpaLatar, kelasFoto, lencana, unggah, Galat, KATEGORI, WILAYAH, ALASAN_RETUR } from './inti.js';
+import { sb, panggil, h, ikon, rp, cm, tgl, bintang, gambar, tanpaLatar, kelasFoto, lencana, unggah, galatAkun, Galat, KATEGORI, WILAYAH, ALASAN_RETUR } from './inti.js';
 import { kabar, terbang, pasangPanggung, pasangPutar } from './gerak.js';
 import { pergi, ambilTujuan, terpasang } from './app.js';
 
@@ -186,7 +186,7 @@ export const halaman = {
     aksi: {
       masuk: async d => {
         const { error } = await sb.auth.signInWithPassword({ email: d.email.trim(), password: d.sandi });
-        if (error) throw new Galat({ invalid_credentials: 'Email atau sandi salah.', email_not_confirmed: 'Email belum dikonfirmasi. Buka tautan di email Anda dulu.', over_request_rate_limit: 'Terlalu banyak percobaan. Tunggu beberapa menit, lalu coba lagi.' }[error.code] || 'Belum bisa masuk. Periksa internet Anda, lalu coba lagi.');
+        if (error) throw galatAkun(error, { invalid_credentials: 'Email atau sandi salah.', email_not_confirmed: 'Email belum dikonfirmasi. Buka tautan di email Anda dulu.', over_request_rate_limit: 'Terlalu banyak percobaan. Tunggu beberapa menit, lalu coba lagi.' }, 'Belum bisa masuk.');
         const tujuan = ambilTujuan();
         if (tujuan != null) return [tujuan];
         const { saya } = await panggil('info_umum');
@@ -201,8 +201,8 @@ export const halaman = {
     aksi: {
       daftar: async d => {
         const { data, error } = await sb.auth.signUp({ email: d.email.trim(), password: d.sandi, options: { data: { nama: d.nama.trim(), telepon: d.telepon.trim() } } });
-        if (error) throw new Galat({ user_already_exists: 'Email itu sudah terdaftar. Silakan masuk.', email_exists: 'Email itu sudah terdaftar. Silakan masuk.', weak_password: 'Sandi terlalu mudah ditebak. Pakai sandi lain.', email_address_invalid: 'Alamat email belum benar.', validation_failed: 'Alamat email belum benar.', signup_disabled: 'Pendaftaran sedang ditutup.',
-          over_email_send_rate_limit: 'Pendaftaran sedang dibatasi. Hubungi admin.', email_address_not_authorized: 'Pendaftaran belum dibuka penuh. Hubungi admin.', over_request_rate_limit: 'Terlalu banyak percobaan. Tunggu beberapa menit.' }[error.code] || 'Akun belum jadi. Periksa internet Anda, lalu coba lagi.');
+        if (error) throw galatAkun(error, { user_already_exists: 'Email itu sudah terdaftar. Silakan masuk.', email_exists: 'Email itu sudah terdaftar. Silakan masuk.', weak_password: 'Sandi terlalu mudah ditebak. Pakai sandi lain.', email_address_invalid: 'Alamat email belum benar.', validation_failed: 'Alamat email belum benar.', signup_disabled: 'Pendaftaran sedang ditutup.',
+          over_email_send_rate_limit: 'Pendaftaran sedang dibatasi. Hubungi admin.', email_address_not_authorized: 'Pendaftaran belum dibuka penuh. Hubungi admin.', over_request_rate_limit: 'Terlalu banyak percobaan. Tunggu beberapa menit.' }, 'Akun belum jadi.');
         if (!data.session) return ['masuk', 'Akun dibuat. Buka tautan konfirmasi di email Anda, lalu masuk.', 'info'];
         return [ambilTujuan() ?? '', 'Akun Anda sudah jadi.'];
       },

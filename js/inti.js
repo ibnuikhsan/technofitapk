@@ -1,21 +1,64 @@
 // Alat bersama: sambungan database, penulisan HTML yang aman, format, dan unggah gambar.
 const K = window.TECHNOFIT || {};
 export const tersambung = /^https?:\/\//.test(K.alamat || '') && !!K.kunci;
-export const sb = tersambung ? window.supabase.createClient(K.alamat.trim().replace(/\/+$/, ''), K.kunci.trim(), { auth: { flowType: 'pkce' } }) : null;
+export const sb = tersambung ? window.supabase.createClient(K.alamat.trim().replace(/\/+$/, ''), K.kunci.trim(), { auth: { flowType: 'pkce' }, global: { fetch: ambil } }) : null;
+
+/** Masa berlaku sesi dihitung dari jam perangkat ini, sehingga jam yang meleset tidak membuat akun keluar sendiri. */
+async function ambil(alamat, isi) {
+  const jawab = await fetch(alamat, isi);
+  if (!jawab.ok || !/\/auth\/v1\/(token|signup)\b/.test(String(alamat))) return jawab;
+  const data = await jawab.json();
+  if (data.expires_in) delete data.expires_at;
+  return new Response(JSON.stringify(data), { status: jawab.status, headers: { 'content-type': 'application/json' } });
+}
 
 /** Kesalahan yang teksnya memang untuk dibaca pengguna. */
 export class Galat extends Error { constructor(teks, jenis = '') { super(teks); this.jenis = jenis; } }
 
+const LURING = 'Tidak tersambung ke Techno Fit. Periksa internet Anda, lalu coba lagi.';
+const tersimpan = () => { try { return !!localStorage.getItem(sb.auth.storageKey); } catch { return false; } };
+
+/** Sesi masuk saat ini. Sesi yang masih tersimpan tetapi belum bisa diperbarui (internet putus, laptop baru menyala) bukan berarti sudah keluar. */
+export async function sesi() {
+  // supabase.js (versi di folder ini) mengingat kegagalan jaringan selama 60 detik. Dilupakan saja, supaya akun pulih begitu internet kembali.
+  if (sb.auth.lastRefreshFailure?.result?.error?.name === 'AuthRetryableFetchError') sb.auth.lastRefreshFailure = null;
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session && tersimpan()) throw new Galat(LURING, 'luring');
+  return session;
+}
+
+let pembaruan = null;
+/** Memperbarui sesi satu kali walau diminta beberapa permintaan bersamaan. Hasil: true jika akun masih masuk. */
+const perbarui = () => pembaruan ||= (async () => {
+  if (!await sesi()) return false;
+  const { data, error } = await sb.auth.refreshSession();
+  if (data?.session) return true;
+  if (tersimpan()) { console.error(error); throw new Galat(LURING, 'luring'); }
+  return false;
+})().finally(() => { pembaruan = null; });
+
 /** Memanggil fungsi di database. Aturan toko diperiksa di sana, bukan di browser. */
 export async function panggil(nama, isi = {}) {
-  const { data, error } = await sb.rpc(nama, isi);
+  let { data, error } = await sb.rpc(nama, isi);
+  // Ditolak karena sesi: perbarui dulu lalu ulangi. Permintaan yang ditolak belum mengubah data apa pun.
+  if (error && ['PGRST301', 'PGRST303', '42501'].includes(error.code)) {
+    if (!await perbarui()) throw new Galat('Sesi Anda berakhir. Masuk lagi.', 'masuk');
+    ({ data, error } = await sb.rpc(nama, isi));
+  }
   if (!error) return data;
   if (error.code === 'P0001') throw new Galat(error.message, error.hint || 'aturan');
   if (['PGRST202', 'PGRST205', '3F000'].includes(error.code)) throw new Galat('Database belum disiapkan.', 'skema');
-  if (error.code === 'PGRST301' || error.code === 'PGRST303' || error.code === '42501') throw new Galat('Sesi Anda berakhir. Masuk lagi.', 'masuk');
-  if (!navigator.onLine || !error.code) throw new Galat('Tidak tersambung ke Techno Fit. Periksa internet Anda, lalu coba lagi.', 'luring');
+  if (!navigator.onLine || !error.code) throw new Galat(LURING, 'luring');
   console.error(nama, error);
   throw new Galat('Ada gangguan di server. Data Anda tidak berubah. Coba lagi sebentar lagi.', 'server');
+}
+
+/** Pesan untuk galat masuk dan daftar. Kode aslinya ditampilkan jika penyebabnya tidak dikenali. */
+export function galatAkun(error, pesan, awalan) {
+  if (pesan[error.code]) return new Galat(pesan[error.code]);
+  if (!navigator.onLine || error.name === 'AuthRetryableFetchError') return new Galat(`${awalan} Server tidak bisa dihubungi. Periksa internet Anda, lalu coba lagi.`);
+  console.error(error);
+  return new Galat(`${awalan} Ada masalah di pengaturan akun, bukan di internet Anda. Kode: ${error.code || error.status || error.message}.`);
 }
 
 // ---------- HTML ----------
@@ -86,11 +129,13 @@ export async function siapkanGambar(berkas) {
 }
 export async function unggah(berkas, wadah) {
   const { blob, transparan } = await siapkanGambar(berkas);
-  const { data: { session } } = await sb.auth.getSession();
+  const session = await sesi();
   if (!session) throw new Galat('Masuk dulu untuk melanjutkan.', 'masuk');
   const acak = [...crypto.getRandomValues(new Uint8Array(16))].map(x => x.toString(16).padStart(2, '0')).join('');
   const nama = `${session.user.id}/${transparan ? 'p-' : ''}${acak}.${{ 'image/webp': 'webp', 'image/png': 'png' }[blob.type] || 'jpg'}`;
-  const { error } = await sb.storage.from(wadah).upload(nama, blob, { contentType: blob.type, cacheControl: '31536000' });
+  const kirim = () => sb.storage.from(wadah).upload(nama, blob, { contentType: blob.type, cacheControl: '31536000' });
+  let { error } = await kirim();
+  if (error && /jwt|exp|unauthorized/i.test(error.message) && await perbarui()) ({ error } = await kirim());
   if (error) { console.error(error); throw new Galat('Gambar gagal diunggah. Periksa internet Anda, lalu coba lagi.'); }
   return nama;
 }

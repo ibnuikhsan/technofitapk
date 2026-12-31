@@ -1,5 +1,5 @@
 // Pengatur halaman. Alamat memakai tanda #, misalnya #/produk?id=2, agar cocok dengan GitHub Pages.
-import { sb, tersambung, panggil, h, ikon, Galat } from './inti.js';
+import { sb, tersambung, panggil, sesi, h, ikon, Galat } from './inti.js';
 import { kabar, hapusKabar, yakin, beralih } from './gerak.js';
 import * as toko from './toko.js';
 import * as dasbor from './dasbor.js';
@@ -43,11 +43,18 @@ export async function tampil({ diam = false } = {}) {
   if (!diam) muat.hidden = false;
   let html, judul = 'Techno Fit', data, gagal = false;
   try {
-    const { data: { session } } = await sb.auth.getSession();
+    const session = await sesi();
     if (!hal) throw new Galat('Tautannya salah atau halamannya sudah tidak ada.');
     if (hal.akun && !session) { simpanTujuan(location.hash.replace(/^#\/?/, '')); kabar('Masuk dulu untuk melanjutkan.', 'info'); location.replace('#/masuk'); return; }
     [info, data] = await Promise.all([panggil('info_umum'), hal.muat?.(q)]);
     if (giliran !== urutan) return;
+    if (session && !info.saya) {
+      // Bisa jadi permintaan tadi terkirim tanpa sesi. Pastikan ke server sebelum mengeluarkan akun.
+      const { error } = await sb.auth.getUser();
+      if (error && ![401, 403].includes(error.status)) throw new Galat('Tidak tersambung ke Techno Fit. Periksa internet Anda, lalu coba lagi.', 'luring');
+      info = await panggil('info_umum');
+      if (giliran !== urutan) return;
+    }
     if (session && (!info.saya || !info.saya.aktif)) { await sb.auth.signOut({ scope: 'local' }); kabar(info.saya ? 'Akun ini dinonaktifkan. Hubungi admin.' : 'Akun ini sudah tidak ada.', 'buruk'); return pergi('masuk'); }
     const alih = hal.alih?.(info, data, q);
     if (alih != null) { location.replace('#/' + alih); return; }
@@ -56,7 +63,7 @@ export async function tampil({ diam = false } = {}) {
   } catch (x) {
     if (giliran !== urutan) return;
     if (!(x instanceof Galat)) { console.error(x); x = new Galat('Muat ulang halaman, lalu coba lagi.'); }
-    if (x.jenis === 'masuk' || x.jenis === 'nonaktif') { await sb.auth.signOut({ scope: 'local' }); kabar(x.message, 'info'); return pergi('masuk'); }
+    if (x.jenis === 'masuk' || x.jenis === 'nonaktif') { if (x.jenis === 'masuk' && jalur !== 'masuk') simpanTujuan(location.hash.replace(/^#\/?/, '')); await sb.auth.signOut({ scope: 'local' }); kabar(x.message, 'info'); return pergi('masuk'); }
     if (x.jenis === 'toko') { location.replace('#/jadi-mitra'); return; }
     if (diam && x.jenis === 'luring') { if (document.querySelector('[data-ulang]')) cobaLagi = setTimeout(() => tampil({ diam: true }), 5000); return; }
     html = halamanGalat(x); judul = 'Techno Fit'; gagal = x.jenis || true;
