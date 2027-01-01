@@ -26,7 +26,7 @@ export const jumlahTugas = (jenis, info) => kelompok(jenis, info).flatMap(g => g
 /** Menu bawah di HP untuk dasbor mitra dan admin. */
 export function navigasi(hal, jalur, info) {
   const kini = INDUK[jalur] || jalur;
-  return h`<nav class="navigasi navigasi-dasbor" aria-label="Menu dasbor">${kelompok(hal.dasbor, info || {}).map(([nama, gambarIkon, isi]) => h`<a href="#/${isi[0][0]}"${isi.some(x => x[0] === kini) && h` aria-current="${isi[0][0] === jalur ? 'page' : 'true'}"`}>${ikon(gambarIkon)}<span>${nama}</span>${angkaTugas(isi.reduce((s, x) => s + (x[3] || 0), 0))}</a>`)}</nav>`;
+  return h`${kelompok(hal.dasbor, info || {}).map(([nama, gambarIkon, isi]) => h`<a href="#/${isi[0][0]}"${isi.some(x => x[0] === kini) && h` aria-current="${isi[0][0] === jalur ? 'page' : 'true'}"`}>${ikon(gambarIkon)}<span>${nama}</span>${angkaTugas(isi.reduce((s, x) => s + (x[3] || 0), 0))}</a>`)}`;
 }
 export function kerangka(hal, jalur, judul, info, isi) {
   const kini = INDUK[jalur] || jalur, menu = kelompok(hal.dasbor, info), sub = menu.find(g => g[2].some(x => x[0] === kini))?.[2] || [];

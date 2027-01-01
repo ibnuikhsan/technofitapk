@@ -1,8 +1,8 @@
 // Membuat aplikasi bisa diinstal dan tetap terbuka saat internet mati.
 // Yang disimpan hanya tampilan. Stok, harga, pesanan, dan berkas pribadi selalu diambil langsung dari database.
-const SIMPANAN = 'technofit-2';
+const SIMPANAN = 'technofit-3';
 const TAMPILAN = ['./', 'konfig.js', 'manifest.webmanifest', 'css/style.css', 'font/jakarta.woff2', 'img/ikon.svg',
-  'js/app.js', 'js/inti.js', 'js/toko.js', 'js/dasbor.js', 'js/laporan.js', 'js/gerak.js', 'js/supabase.js'];
+  'js/app.js', 'js/inti.js', 'js/toko.js', 'js/dasbor.js', 'js/laporan.js', 'js/gerak.js', 'js/tema.js', 'js/tema-awal.js', 'js/supabase.js'];
 
 self.addEventListener('install', ev => ev.waitUntil(
   caches.open(SIMPANAN).then(c => c.addAll(TAMPILAN.map(a => new Request(a, { cache: 'no-cache' })))).then(() => self.skipWaiting())));

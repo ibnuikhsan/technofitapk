@@ -1,6 +1,7 @@
 // Pengatur halaman. Alamat memakai tanda #, misalnya #/produk?id=2, agar cocok dengan GitHub Pages.
 import { sb, tersambung, panggil, sesi, h, ikon, Galat } from './inti.js';
-import { kabar, hapusKabar, yakin, beralih } from './gerak.js';
+import { kabar, hapusKabar, yakin, beralih, pasangMenu } from './gerak.js';
+import { saklar } from './tema.js';
 import * as toko from './toko.js';
 import * as dasbor from './dasbor.js';
 
@@ -13,6 +14,12 @@ export function pergi(ke) { if (location.hash === '#/' + ke || (!ke && !location
 const simpanTujuan = ke => { try { sessionStorage.setItem('tujuan', ke); } catch { /* mode pribadi */ } };
 export const ambilTujuan = () => { try { const t = sessionStorage.getItem('tujuan'); sessionStorage.removeItem('tujuan'); return t; } catch { return null; } };
 
+// Menu dan tombol mode gelap tidak digambar ulang saat pindah halaman, supaya gerakannya tidak terputus.
+const buatMenu = (kelas, label) => { const nav = document.createElement('nav'); nav.className = 'navigasi ' + kelas; nav.setAttribute('aria-label', label); return nav; };
+const atasIsi = document.createElement('div'), menuToko = buatMenu('navigasi-toko', 'Menu utama'), menuDasbor = buatMenu('navigasi-dasbor', 'Menu dasbor');
+atasIsi.className = 'atas-isi'; atas.replaceChildren(atasIsi, menuToko, menuDasbor, saklar());
+const isiMenuToko = pasangMenu(menuToko), isiMenuDasbor = pasangMenu(menuDasbor);
+
 function gambarKerangka(jalur, hal) {
   const saya = info?.saya, n = info?.keranjang || 0, bagian = jalur.split('/')[0], diDasbor = !!hal?.dasbor;
   const nav = { beranda: ['', 'Beranda'], katalog: ['katalog', 'Katalog'], keranjang: ['keranjang', 'Keranjang'], pesanan: ['pesanan', 'Pesanan'], akun: saya ? ['akun', 'Akun'] : ['masuk', 'Masuk'] };
@@ -20,12 +27,13 @@ function gambarKerangka(jalur, hal) {
   const lencanaIsi = h`<b data-isi-keranjang${n ? '' : h` hidden`}>${n}</b>`;
   const mitraKe = info?.toko ? 'mitra' : 'jadi-mitra';
   document.body.className = diDasbor ? 'di-dasbor' : 'hal-' + (jalur || 'beranda');
-  atas.innerHTML = h`<a class="logo" href="#/"><img src="img/ikon.svg" alt="" width="38" height="38">Techno Fit</a>
+  atasIsi.innerHTML = h`<a class="logo" href="#/"><img src="img/ikon.svg" alt="" width="38" height="38">Techno Fit</a>
     <form class="cari" role="search" data-cari>${ikon('cari')}<input type="search" name="cari" aria-label="Cari produk" placeholder="Cari hoodie, kaos, atau brand" value="${jalur === 'katalog' ? baca().q.cari : ''}"></form>
     <nav class="menu" aria-label="Dasbor">${saya?.peran === 'admin' && h`<a href="#/admin"${bagian === 'admin' && h` aria-current="true"`}>Admin</a>`}${info?.toko && h`<a href="#/mitra"${bagian === 'mitra' && h` aria-current="true"`}>Toko saya</a>`}</nav>
     ${jalur === 'produk' && h`<a class="keranjang-atas" href="#/keranjang" aria-label="Keranjang">${ikon('keranjang')}${lencanaIsi}</a>`}
-    ${diDasbor && h`<nav class="pindah" aria-label="Keluar dari dasbor"><a href="#/">Lihat toko</a><a href="#/akun" aria-label="Akun">${ikon('akun')}</a></nav>${dasbor.navigasi(hal, jalur, info)}`}
-    <nav class="navigasi navigasi-toko" aria-label="Menu utama">${Object.entries(nav).map(([k, [ke, label]]) => h`<a href="#/${ke}" class="nav-${k}"${k === kiniNav && h` aria-current="page"`}>${ikon(k)}<span>${label}</span>${k === 'keranjang' && lencanaIsi}</a>`)}</nav>`;
+    ${diDasbor && h`<nav class="pindah" aria-label="Keluar dari dasbor"><a href="#/">Lihat toko</a><a href="#/akun" aria-label="Akun">${ikon('akun')}</a></nav>`}`;
+  isiMenuToko(h`${Object.entries(nav).map(([k, [ke, label]]) => h`<a href="#/${ke}" class="nav-${k}"${k === kiniNav && h` aria-current="page"`}>${ikon(k)}<span>${label}</span>${k === 'keranjang' && lencanaIsi}</a>`)}`);
+  if (diDasbor) isiMenuDasbor(dasbor.navigasi(hal, jalur, info));
   bawah.innerHTML = h`<div class="wadah"><p><strong>Techno Fit</strong><br>Streetwear dan brand lokal, Semarang.</p>
     <nav aria-label="Bantuan"><a href="#/panduan">Panduan ukuran dan retur</a><a href="#/${mitraKe}">Jual di Techno Fit</a>${!terpasang() && h`<a href="#/instal">Instal aplikasi</a>`}</nav>
     ${info?.kontak && h`<p>Bantuan<br><strong>${info.kontak}</strong></p>`}</div>`;

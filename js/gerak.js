@@ -36,6 +36,37 @@ document.addEventListener('pointerdown', ev => {
   riak.addEventListener('animationend', () => riak.remove());
 });
 
+/** Menu yang tetap ada saat halaman berganti, dengan penanda yang bergeser ke tombol yang dipilih. */
+export function pasangMenu(nav) {
+  const penanda = document.createElement('i'), lencana = a => a.querySelector('b');
+  penanda.className = 'penanda'; penanda.setAttribute('aria-hidden', 'true');
+  let susunan = '', dituju = null;
+  const geser = (a, langsung) => {
+    const ukur = a?.offsetWidth;
+    if (!ukur) { penanda.style.opacity = 0; dituju = a || null; return; }
+    if (langsung || !dituju || penanda.style.opacity === '0') { penanda.style.transition = 'none'; }
+    penanda.style.width = ukur + 'px'; penanda.style.transform = `translateX(${a.offsetLeft}px)`; penanda.style.opacity = 1;
+    penanda.offsetWidth; penanda.style.transition = '';
+    nav.querySelectorAll('.dipilih').forEach(x => x.classList.toggle('dipilih', x === a)); a.classList.add('dipilih');
+    dituju = a;
+  };
+  // Penanda langsung bergeser saat ditekan, tanpa menunggu data halamannya.
+  nav.addEventListener('click', ev => { const a = ev.target.closest('a'); if (a && !ev.ctrlKey && !ev.metaKey && !ev.shiftKey) geser(a); });
+  new ResizeObserver(() => geser(dituju, true)).observe(nav);
+  return tautan => {
+    const baru = document.createElement('div'); baru.innerHTML = tautan;
+    const lama = [...nav.querySelectorAll('a')], isi = [...baru.children], tanda = isi.map(a => a.getAttribute('href')).join(' ');
+    if (tanda !== susunan) { nav.replaceChildren(penanda, ...isi); susunan = tanda; dituju = null; }
+    else isi.forEach((a, i) => {
+      const kini = a.getAttribute('aria-current'); if (kini) lama[i].setAttribute('aria-current', kini); else lama[i].removeAttribute('aria-current');
+      lencana(lama[i])?.remove(); if (lencana(a)) lama[i].append(lencana(a));
+    });
+    const aktif = nav.querySelector('[aria-current]');
+    if (!aktif) nav.querySelectorAll('.dipilih').forEach(x => x.classList.remove('dipilih'));
+    if (aktif !== dituju || !aktif || !aktif.classList.contains('dipilih')) geser(aktif);
+  };
+}
+
 /** Mengganti halaman dengan peralihan halus. Foto kartu yang ditekan berubah menjadi foto besar. */
 let fotoDipilih = null;
 document.addEventListener('click', ev => {

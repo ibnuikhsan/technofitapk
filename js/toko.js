@@ -3,11 +3,13 @@ import { sb, panggil, h, ikon, rp, cm, tgl, bintang, gambar, tanpaLatar, kelasFo
 import { kabar, terbang, pasangPanggung, pasangPutar } from './gerak.js';
 import { pergi, ambilTujuan, terpasang } from './app.js';
 import { jumlahTugas } from './dasbor.js';
+import { saklar } from './tema.js';
 
 const kartu = p => h`<a class="kartu" href="#/produk?id=${p.id}"><span class="kartu-foto ${kelasFoto(p.gambar)}"><img src="${gambar(p.gambar)}" alt="" loading="lazy">${p.stok < 1 && h`<em>Habis</em>`}</span>
   <strong>${p.nama}</strong><span class="kartu-toko">${p.toko}</span><span class="kartu-bawah"><span class="harga">${rp(p.harga)}</span><i>${ikon('kanan')}</i></span></a>`;
 export const kecil = g => h`<img class="kecil ${kelasFoto(g)}" src="${gambar(g)}" alt="">`;
 const menuKategori = (kini, semua) => h`<nav class="kategori" aria-label="Kategori">${semua && h`<a href="#/katalog"${!kini && h` aria-current="true"`}><span>${ikon('katalog')}</span>Semua</a>`}${KATEGORI.map(k => h`<a href="#/katalog?kategori=${k}"${k === kini && h` aria-current="true"`}><span>${ikon(k)}</span>${k}</a>`)}</nav>`;
+const pasangTombolTema = el => el.querySelector('.baris-tema').append(saklar(true));
 const URUTAN = { baru: 'Terbaru', murah: 'Harga terendah', mahal: 'Harga tertinggi' };
 const pilihSaring = (nama, kini, daftar) => h`<div class="pilihan">${daftar.map(([v, l]) => h`<label><input type="radio" name="${nama}" value="${v}"${v === kini && h` checked`}><span>${l}</span></label>`)}</div>`;
 const angkaDesimal = v => parseFloat(String(v).replace(',', '.'));
@@ -194,7 +196,8 @@ export const halaman = {
   masuk: {
     judul: 'Masuk', alih: i => i.saya ? 'akun' : null,
     isi: (d, q, info) => h`<div class="wadah sempit bagian"><h1>Masuk</h1><form class="form" data-aksi="masuk"><label>Email <input type="email" name="email" required autocomplete="email"></label><label>Sandi <input type="password" name="sandi" required autocomplete="current-password"></label><button class="tombol">Masuk</button></form>
-      <p>Belum punya akun? <a href="#/daftar">Daftar</a></p><p>Lupa sandi? Hubungi admin${info.kontak && ` di ${info.kontak}`} untuk mendapat sandi baru.</p></div>`,
+      <p>Belum punya akun? <a href="#/daftar">Daftar</a></p><p>Lupa sandi? Hubungi admin${info.kontak && ` di ${info.kontak}`} untuk mendapat sandi baru.</p><div class="baris-tema"><span><strong>Mode gelap</strong><small>Tekan atau geser tombolnya</small></span></div></div>`,
+    pasang: pasangTombolTema,
     aksi: {
       masuk: async d => {
         const { error } = await sb.auth.signInWithPassword({ email: d.email.trim(), password: d.sandi });
@@ -224,10 +227,11 @@ export const halaman = {
     judul: 'Akun', akun: true,
     isi: (d, q, info) => { const { saya, toko } = info, menu = (ke, gambarIkon, nama, ket, n) => h`<li><a href="#/${ke}">${ikon(gambarIkon)}<span><strong>${nama}</strong><small>${ket}</small></span>${n > 0 && h`<b>${n}<span class="baca"> menunggu</span></b>`}${ikon('kanan')}</a></li>`;
       return h`<div class="wadah sempit bagian"><h1>Akun</h1><p>${saya.email}</p><ul class="menu-akun">${saya.peran === 'admin' && menu('admin', 'dasbor', 'Dasbor admin', 'Pembayaran, produk, dan mitra', jumlahTugas('admin', info))}
-        ${toko ? menu('mitra', 'toko', 'Toko saya', toko.nama, info.perlu_kirim) : menu('jadi-mitra', 'toko', 'Jadi mitra', 'Jual brand Anda di Techno Fit')}</ul>
+        ${toko ? menu('mitra', 'toko', 'Toko saya', toko.nama, info.perlu_kirim) : menu('jadi-mitra', 'toko', 'Jadi mitra', 'Jual brand Anda di Techno Fit')}</ul><div class="baris-tema"><span><strong>Mode gelap</strong><small>Tekan atau geser tombolnya</small></span></div>
       <h2>Profil</h2><form class="form" data-aksi="profil"><label>Nama <input name="nama" required maxlength="100" value="${saya.nama}"></label><label>Nomor WhatsApp <input name="telepon" required inputmode="tel" value="${saya.telepon}"></label><button class="tombol">Simpan profil</button></form>
       <h2>Ganti sandi</h2><form class="form" data-aksi="sandi"><label>Sandi lama <input type="password" name="lama" required autocomplete="current-password"></label><label>Sandi baru <small>Minimal 8 karakter</small><input type="password" name="baru" required minlength="8" maxlength="72" autocomplete="new-password"></label><button class="tombol">Ganti sandi</button></form>
       <form class="form" data-aksi="keluar"><button class="tombol garis">Keluar</button></form></div>`; },
+    pasang: pasangTombolTema,
     aksi: {
       profil: async d => { await panggil('simpan_profil', { p_nama: d.nama, p_telepon: d.telepon }); return [null, 'Profil tersimpan.']; },
       sandi: async (d, { info }) => {
