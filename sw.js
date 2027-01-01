@@ -1,6 +1,6 @@
 // Membuat aplikasi bisa diinstal dan tetap terbuka saat internet mati.
 // Yang disimpan hanya tampilan. Stok, harga, pesanan, dan berkas pribadi selalu diambil langsung dari database.
-const SIMPANAN = 'technofit-1';
+const SIMPANAN = 'technofit-2';
 const TAMPILAN = ['./', 'konfig.js', 'manifest.webmanifest', 'css/style.css', 'font/jakarta.woff2', 'img/ikon.svg',
   'js/app.js', 'js/inti.js', 'js/toko.js', 'js/dasbor.js', 'js/laporan.js', 'js/gerak.js', 'js/supabase.js'];
 

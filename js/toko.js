@@ -2,11 +2,14 @@
 import { sb, panggil, h, ikon, rp, cm, tgl, bintang, gambar, tanpaLatar, kelasFoto, lencana, unggah, galatAkun, Galat, KATEGORI, WILAYAH, ALASAN_RETUR } from './inti.js';
 import { kabar, terbang, pasangPanggung, pasangPutar } from './gerak.js';
 import { pergi, ambilTujuan, terpasang } from './app.js';
+import { jumlahTugas } from './dasbor.js';
 
 const kartu = p => h`<a class="kartu" href="#/produk?id=${p.id}"><span class="kartu-foto ${kelasFoto(p.gambar)}"><img src="${gambar(p.gambar)}" alt="" loading="lazy">${p.stok < 1 && h`<em>Habis</em>`}</span>
   <strong>${p.nama}</strong><span class="kartu-toko">${p.toko}</span><span class="kartu-bawah"><span class="harga">${rp(p.harga)}</span><i>${ikon('kanan')}</i></span></a>`;
 export const kecil = g => h`<img class="kecil ${kelasFoto(g)}" src="${gambar(g)}" alt="">`;
 const menuKategori = (kini, semua) => h`<nav class="kategori" aria-label="Kategori">${semua && h`<a href="#/katalog"${!kini && h` aria-current="true"`}><span>${ikon('katalog')}</span>Semua</a>`}${KATEGORI.map(k => h`<a href="#/katalog?kategori=${k}"${k === kini && h` aria-current="true"`}><span>${ikon(k)}</span>${k}</a>`)}</nav>`;
+const URUTAN = { baru: 'Terbaru', murah: 'Harga terendah', mahal: 'Harga tertinggi' };
+const pilihSaring = (nama, kini, daftar) => h`<div class="pilihan">${daftar.map(([v, l]) => h`<label><input type="radio" name="${nama}" value="${v}"${v === kini && h` checked`}><span>${l}</span></label>`)}</div>`;
 const angkaDesimal = v => parseFloat(String(v).replace(',', '.'));
 
 export const belumSambung = () => h`<div class="wadah sempit bagian"><h1>Sambungkan database dulu</h1><p>Tampilan Techno Fit sudah terpasang. Sekarang isi <strong>konfig.js</strong> dengan Project URL dan Publishable key dari Supabase. Langkahnya ada di README.md.</p></div>`;
@@ -49,11 +52,20 @@ export const halaman = {
     muat: q => panggil('katalog', { p_cari: q.cari || '', p_kategori: q.kategori || '', p_ukuran: q.ukuran || '', p_urut: q.urut || 'baru', p_hal: parseInt(q.hal, 10) || 1 }),
     isi: ({ produk, lanjut, ukuran }, q) => {
       const hal = Math.max(1, parseInt(q.hal, 10) || 1), ke = n => '#/katalog?' + new URLSearchParams({ ...q, hal: n });
-      return h`<div class="wadah bagian"><h1>${q.cari ? `Hasil untuk “${q.cari}”` : q.kategori || 'Katalog'}</h1>${menuKategori(q.kategori, true)}
-        <form class="saring"><label>Ukuran tersedia <select name="ukuran" data-saring><option value="">Semua</option>${ukuran.map(u => h`<option${u === q.ukuran && h` selected`}>${u}</option>`)}</select></label>
-        <label>Urutkan <select name="urut" data-saring>${Object.entries({ baru: 'Terbaru', murah: 'Harga terendah', mahal: 'Harga tertinggi' }).map(([k, l]) => h`<option value="${k}"${k === q.urut && h` selected`}>${l}</option>`)}</select></label></form>
+      const urut = URUTAN[q.urut] ? q.urut : 'baru', aktif = [q.ukuran && `Ukuran ${q.ukuran}`, urut !== 'baru' && URUTAN[urut]].filter(Boolean);
+      return h`<div class="wadah bagian"><div class="judul-baris"><h1>${q.cari ? `Hasil untuk “${q.cari}”` : q.kategori || 'Katalog'}</h1><button type="button" class="tombol garis kecil tombol-saring" data-buka-saring aria-haspopup="dialog">${ikon('saring')}Filter${aktif.length > 0 && h` <b>${aktif.length}<span class="baca"> aktif</span></b>`}</button></div>${menuKategori(q.kategori, true)}
+        ${aktif.length > 0 && h`<p class="saring-aktif">${aktif.join(', ')} <button type="button" class="tautan" data-hapus-saring>Hapus filter</button></p>`}
+        <dialog class="saring" aria-label="Filter"><form><fieldset><legend>Ukuran tersedia</legend>${pilihSaring('ukuran', q.ukuran || '', [['', 'Semua'], ...ukuran.map(u => [u, u])])}</fieldset><fieldset><legend>Urutkan</legend>${pilihSaring('urut', urut, Object.entries(URUTAN))}</fieldset>
+          <div class="aksi"><button class="tombol">Tampilkan produk</button><button type="button" class="tombol garis" data-tutup-saring>Batal</button></div></form></dialog>
         ${produk.length ? h`<div class="kisi">${produk.map(kartu)}</div>` : h`<div class="kosong"><p>Tidak ada produk yang cocok.</p><a class="tombol" href="#/katalog">Tampilkan semua produk</a></div>`}
         ${(hal > 1 || lanjut) && h`<nav class="halaman" aria-label="Halaman">${hal > 1 && h`<a href="${ke(hal - 1)}">Sebelumnya</a>`}${lanjut && h`<a href="${ke(hal + 1)}">Berikutnya</a>`}</nav>`}</div>`;
+    },
+    pasang: (el, d, info, q) => {
+      const kotak = el.querySelector('dialog.saring'), ke = ({ ukuran, urut }) => pergi('katalog?' + new URLSearchParams(Object.entries({ cari: q.cari, kategori: q.kategori, ukuran, urut: urut === 'baru' ? '' : urut }).filter(([, v]) => v)));
+      el.querySelector('[data-buka-saring]').addEventListener('click', () => { kotak.querySelector('form').reset(); kotak.showModal(); });
+      el.querySelector('[data-hapus-saring]')?.addEventListener('click', () => ke({}));
+      kotak.addEventListener('click', ev => { if (ev.target === kotak || ev.target.closest('[data-tutup-saring]')) kotak.close(); });
+      kotak.addEventListener('submit', ev => { const d = Object.fromEntries(new FormData(ev.target)); kotak.close(); ke(d); });
     },
   },
   toko: {
@@ -210,9 +222,12 @@ export const halaman = {
   },
   akun: {
     judul: 'Akun', akun: true,
-    isi: (d, q, { saya }) => h`<div class="wadah sempit bagian"><h1>Akun</h1><p>${saya.email}</p><form class="form" data-aksi="profil"><label>Nama <input name="nama" required maxlength="100" value="${saya.nama}"></label><label>Nomor WhatsApp <input name="telepon" required inputmode="tel" value="${saya.telepon}"></label><button class="tombol">Simpan profil</button></form>
+    isi: (d, q, info) => { const { saya, toko } = info, menu = (ke, gambarIkon, nama, ket, n) => h`<li><a href="#/${ke}">${ikon(gambarIkon)}<span><strong>${nama}</strong><small>${ket}</small></span>${n > 0 && h`<b>${n}<span class="baca"> menunggu</span></b>`}${ikon('kanan')}</a></li>`;
+      return h`<div class="wadah sempit bagian"><h1>Akun</h1><p>${saya.email}</p><ul class="menu-akun">${saya.peran === 'admin' && menu('admin', 'dasbor', 'Dasbor admin', 'Pembayaran, produk, dan mitra', jumlahTugas('admin', info))}
+        ${toko ? menu('mitra', 'toko', 'Toko saya', toko.nama, info.perlu_kirim) : menu('jadi-mitra', 'toko', 'Jadi mitra', 'Jual brand Anda di Techno Fit')}</ul>
+      <h2>Profil</h2><form class="form" data-aksi="profil"><label>Nama <input name="nama" required maxlength="100" value="${saya.nama}"></label><label>Nomor WhatsApp <input name="telepon" required inputmode="tel" value="${saya.telepon}"></label><button class="tombol">Simpan profil</button></form>
       <h2>Ganti sandi</h2><form class="form" data-aksi="sandi"><label>Sandi lama <input type="password" name="lama" required autocomplete="current-password"></label><label>Sandi baru <small>Minimal 8 karakter</small><input type="password" name="baru" required minlength="8" maxlength="72" autocomplete="new-password"></label><button class="tombol">Ganti sandi</button></form>
-      <form class="form" data-aksi="keluar"><button class="tombol garis">Keluar</button></form></div>`,
+      <form class="form" data-aksi="keluar"><button class="tombol garis">Keluar</button></form></div>`; },
     aksi: {
       profil: async d => { await panggil('simpan_profil', { p_nama: d.nama, p_telepon: d.telepon }); return [null, 'Profil tersimpan.']; },
       sandi: async (d, { info }) => {

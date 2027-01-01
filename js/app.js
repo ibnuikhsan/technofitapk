@@ -18,15 +18,16 @@ function gambarKerangka(jalur, hal) {
   const nav = { beranda: ['', 'Beranda'], katalog: ['katalog', 'Katalog'], keranjang: ['keranjang', 'Keranjang'], pesanan: ['pesanan', 'Pesanan'], akun: saya ? ['akun', 'Akun'] : ['masuk', 'Masuk'] };
   const kiniNav = diDasbor ? '' : { '': 'beranda', katalog: 'katalog', produk: 'katalog', toko: 'katalog', keranjang: 'keranjang', checkout: 'keranjang', pesanan: 'pesanan', transaksi: 'pesanan', retur: 'pesanan', akun: 'akun', masuk: 'akun', daftar: 'akun' }[jalur];
   const lencanaIsi = h`<b data-isi-keranjang${n ? '' : h` hidden`}>${n}</b>`;
+  const mitraKe = info?.toko ? 'mitra' : 'jadi-mitra';
   document.body.className = diDasbor ? 'di-dasbor' : 'hal-' + (jalur || 'beranda');
   atas.innerHTML = h`<a class="logo" href="#/"><img src="img/ikon.svg" alt="" width="38" height="38">Techno Fit</a>
     <form class="cari" role="search" data-cari>${ikon('cari')}<input type="search" name="cari" aria-label="Cari produk" placeholder="Cari hoodie, kaos, atau brand" value="${jalur === 'katalog' ? baca().q.cari : ''}"></form>
-    <nav class="menu" aria-label="Toko dan dasbor">${saya?.peran === 'admin' && h`<a href="#/admin"${bagian === 'admin' && h` aria-current="true"`}>Admin</a>`}
-      <a href="#/${info?.toko ? 'mitra' : 'jadi-mitra'}"${bagian === 'mitra' && h` aria-current="true"`}>${info?.toko ? 'Toko saya' : 'Jadi mitra'}</a></nav>
+    <nav class="menu" aria-label="Dasbor">${saya?.peran === 'admin' && h`<a href="#/admin"${bagian === 'admin' && h` aria-current="true"`}>Admin</a>`}${info?.toko && h`<a href="#/mitra"${bagian === 'mitra' && h` aria-current="true"`}>Toko saya</a>`}</nav>
     ${jalur === 'produk' && h`<a class="keranjang-atas" href="#/keranjang" aria-label="Keranjang">${ikon('keranjang')}${lencanaIsi}</a>`}
-    <nav class="navigasi" aria-label="Menu utama">${Object.entries(nav).map(([k, [ke, label]]) => h`<a href="#/${ke}" class="nav-${k}"${k === kiniNav && h` aria-current="page"`}>${ikon(k)}<span>${label}</span>${k === 'keranjang' && lencanaIsi}</a>`)}</nav>`;
+    ${diDasbor && h`<nav class="pindah" aria-label="Keluar dari dasbor"><a href="#/">Lihat toko</a><a href="#/akun" aria-label="Akun">${ikon('akun')}</a></nav>${dasbor.navigasi(hal, jalur, info)}`}
+    <nav class="navigasi navigasi-toko" aria-label="Menu utama">${Object.entries(nav).map(([k, [ke, label]]) => h`<a href="#/${ke}" class="nav-${k}"${k === kiniNav && h` aria-current="page"`}>${ikon(k)}<span>${label}</span>${k === 'keranjang' && lencanaIsi}</a>`)}</nav>`;
   bawah.innerHTML = h`<div class="wadah"><p><strong>Techno Fit</strong><br>Streetwear dan brand lokal, Semarang.</p>
-    <nav aria-label="Bantuan"><a href="#/panduan">Panduan ukuran dan retur</a><a href="#/${info?.toko ? 'mitra' : 'jadi-mitra'}">Jual di Techno Fit</a>${!terpasang() && h`<a href="#/instal">Instal aplikasi</a>`}</nav>
+    <nav aria-label="Bantuan"><a href="#/panduan">Panduan ukuran dan retur</a><a href="#/${mitraKe}">Jual di Techno Fit</a>${!terpasang() && h`<a href="#/instal">Instal aplikasi</a>`}</nav>
     ${info?.kontak && h`<p>Bantuan<br><strong>${info.kontak}</strong></p>`}</div>`;
 }
 export const terpasang = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
@@ -77,7 +78,7 @@ export async function tampil({ diam = false } = {}) {
     // Sinyal sering kembali tanpa pemberitahuan dari browser, jadi dicoba lagi sendiri.
     clearTimeout(cobaLagi); if (gagal === 'luring') cobaLagi = setTimeout(() => tampil({ diam: true }), 5000);
     kini = { alamat: location.hash, hal, data, q };
-    try { if (!gagal) hal.pasang?.(isi, data, info); } catch (x) { console.error(x); }
+    try { if (!gagal) hal.pasang?.(isi, data, info, q); } catch (x) { console.error(x); }
   };
   if (kini && ganti && !diam) await beralih(pasang); else pasang();
 }
@@ -121,7 +122,6 @@ document.addEventListener('click', async ev => {
 document.addEventListener('input', ev => { if (ev.target.closest('form[data-aksi]')) kotor = true; });
 document.addEventListener('change', ev => {
   if (ev.target.matches('[data-kirim]')) ev.target.form.requestSubmit();
-  if (ev.target.matches('[data-saring]')) { const { q } = baca(); q[ev.target.name] = ev.target.value; delete q.hal; pergi('katalog?' + new URLSearchParams(Object.entries(q).filter(([, v]) => v))); }
   if (ev.target.matches('[data-pratinjau]')) {
     ev.target.parentElement.querySelector('.pratinjau')?.remove();
     const file = ev.target.files[0];

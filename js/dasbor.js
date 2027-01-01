@@ -1,13 +1,37 @@
 // Dasbor mitra dan admin.
-import { panggil, h, rp, cm, tgl, gambar, kelasFoto, lencana, unggah, alamatPribadi, Galat, KATEGORI } from './inti.js';
+import { panggil, h, ikon, rp, cm, tgl, gambar, kelasFoto, lencana, unggah, alamatPribadi, Galat, KATEGORI } from './inti.js';
 import { kecil, isianToko, simpanToko, angkaDesimal } from './toko.js';
 import { laporanAdmin, laporanMitra } from './laporan.js';
 
+// Menu dikelompokkan per tugas. Di HP setiap kelompok menjadi satu tombol di menu bawah, dan isinya menjadi tab di atas halaman.
+// Isi kelompok: [alamat, nama di laptop, nama tab di HP, jumlah tugas yang menunggu].
+const kelompok = (jenis, info) => { const t = info.tugas || {}; return jenis === 'admin' ? [
+  ['Ringkasan', 'ringkasan', [['admin', 'Ringkasan']]],
+  ['Transaksi', 'transaksi', [['admin/pembayaran', 'Pembayaran', 'Pembayaran', t.pembayaran], ['admin/pesanan', 'Semua pesanan', 'Pesanan'], ['admin/retur', 'Retur', 'Retur', t.retur]]],
+  ['Produk', 'produk', [['admin/kurasi', 'Kurasi produk', 'Kurasi', t.kurasi]]],
+  ['Mitra', 'toko', [['admin/mitra', 'Persetujuan toko', 'Toko', t.mitra], ['admin/pencairan', 'Pencairan mitra', 'Pencairan', t.pencairan]]],
+  ['Lainnya', 'lainnya', [['admin/laporan', 'Laporan', 'Laporan'], ['admin/pengguna', 'Pengguna', 'Pengguna'], ['admin/pengaturan', 'Pengaturan', 'Pengaturan']]],
+] : [
+  ['Ringkasan', 'ringkasan', [['mitra', 'Ringkasan']]],
+  ['Produk', 'produk', [['mitra/produk', 'Produk dan stok']]],
+  ['Pesanan', 'pesanan', [['mitra/pesanan', 'Pesanan masuk', 'Pesanan', info.perlu_kirim]]],
+  ['Keuangan', 'keuangan', [['mitra/pendapatan', 'Pendapatan', 'Pendapatan'], ['mitra/laporan', 'Laporan', 'Laporan']]],
+  ['Toko', 'toko', [['mitra/toko', 'Profil toko']]],
+]; };
+const INDUK = { 'mitra/unggah': 'mitra/produk', 'mitra/edit': 'mitra/produk' };
+const angkaTugas = n => n > 0 && h` <b>${n}<span class="baca"> menunggu</span></b>`;
+const tautanMenu = (jalur, [k, nama, , n], teks = nama) => h`<a href="#/${k}"${k === jalur && h` aria-current="page"`}>${teks}${angkaTugas(n)}</a>`;
+export const jumlahTugas = (jenis, info) => kelompok(jenis, info).flatMap(g => g[2]).reduce((s, x) => s + (x[3] || 0), 0);
+
+/** Menu bawah di HP untuk dasbor mitra dan admin. */
+export function navigasi(hal, jalur, info) {
+  const kini = INDUK[jalur] || jalur;
+  return h`<nav class="navigasi navigasi-dasbor" aria-label="Menu dasbor">${kelompok(hal.dasbor, info || {}).map(([nama, gambarIkon, isi]) => h`<a href="#/${isi[0][0]}"${isi.some(x => x[0] === kini) && h` aria-current="${isi[0][0] === jalur ? 'page' : 'true'}"`}>${ikon(gambarIkon)}<span>${nama}</span>${angkaTugas(isi.reduce((s, x) => s + (x[3] || 0), 0))}</a>`)}</nav>`;
+}
 export function kerangka(hal, jalur, judul, info, isi) {
-  const t = info.tugas || {}, menu = hal.dasbor === 'admin'
-    ? { admin: ['Ringkasan'], 'admin/pembayaran': ['Pembayaran', t.pembayaran], 'admin/kurasi': ['Kurasi produk', t.kurasi], 'admin/mitra': ['Mitra', t.mitra], 'admin/pesanan': ['Semua pesanan'], 'admin/retur': ['Retur', t.retur], 'admin/pencairan': ['Pencairan mitra', t.pencairan], 'admin/laporan': ['Laporan'], 'admin/pengguna': ['Pengguna'], 'admin/pengaturan': ['Pengaturan'] }
-    : { mitra: ['Ringkasan'], 'mitra/produk': ['Produk dan stok'], 'mitra/pesanan': ['Pesanan masuk', info.perlu_kirim], 'mitra/pendapatan': ['Pendapatan'], 'mitra/laporan': ['Laporan'], 'mitra/toko': ['Profil toko'] };
-  return h`<div class="wadah dasbor"><nav class="samping" aria-label="Menu dasbor"><p>${hal.dasbor === 'admin' ? 'Dasbor admin' : info.toko?.nama}</p>${Object.entries(menu).map(([k, [l, n]]) => h`<a href="#/${k}"${k === jalur && h` aria-current="page"`}>${l}${n > 0 && h` <b>${n}</b>`}</a>`)}</nav><div class="dasbor-isi"><h1>${judul}</h1>${isi}</div></div>`;
+  const kini = INDUK[jalur] || jalur, menu = kelompok(hal.dasbor, info), sub = menu.find(g => g[2].some(x => x[0] === kini))?.[2] || [];
+  return h`<div class="wadah dasbor"><nav class="samping" aria-label="Menu dasbor"><p>${hal.dasbor === 'admin' ? 'Dasbor admin' : info.toko?.nama}</p>${menu.map(([nama, , daftar], i) => h`${daftar.length > 1 ? h`<small>${nama}</small>` : menu[i - 1]?.[2].length > 1 && h`<hr>`}${daftar.map(x => tautanMenu(kini, x))}`)}</nav>
+    <div class="dasbor-isi">${sub.length > 1 && h`<nav class="subtab" aria-label="Bagian">${sub.map(x => tautanMenu(kini, x, x[2]))}</nav>`}<h1>${judul}</h1>${isi}</div></div>`;
 }
 const admin = (judul, x) => ({ judul, akun: true, dasbor: 'admin', ...x });
 const mitra = (judul, x) => ({ judul, akun: true, dasbor: 'mitra', ...x });
@@ -102,7 +126,7 @@ export const halaman = {
   }),
   'admin/mitra': admin('Mitra', {
     muat: () => panggil('admin_mitra'),
-    isi: d => h`${!d.length && h`<p>Belum ada mitra yang mendaftar. Pendaftaran ada di menu “Jadi mitra”.</p>`}${d.map(t => h`<section class="paket"><h2>${t.nama}</h2><p>${lencanaToko(t.status)} ${t.n} produk tayang</p><p class="baris">${t.deskripsi}</p><p>${t.orang}, ${t.telepon}, ${t.email}<br>${t.alamat}</p><div class="aksi">${t.status !== 'disetujui' && h`<form data-aksi="terima"><input type="hidden" name="id" value="${t.id}"><button class="tombol">Setujui toko</button></form>`}${t.status !== 'ditolak' && tolak(t.id, t.status === 'menunggu' ? 'Tolak' : 'Hentikan toko', 'Kirim')}</div></section>`)}`,
+    isi: d => h`${!d.length && h`<p>Belum ada mitra yang mendaftar. Pendaftaran ada di Akun, lalu “Jadi mitra”.</p>`}${d.map(t => h`<section class="paket"><h2>${t.nama}</h2><p>${lencanaToko(t.status)} ${t.n} produk tayang</p><p class="baris">${t.deskripsi}</p><p>${t.orang}, ${t.telepon}, ${t.email}<br>${t.alamat}</p><div class="aksi">${t.status !== 'disetujui' && h`<form data-aksi="terima"><input type="hidden" name="id" value="${t.id}"><button class="tombol">Setujui toko</button></form>`}${t.status !== 'ditolak' && tolak(t.id, t.status === 'menunggu' ? 'Tolak' : 'Hentikan toko', 'Kirim')}</div></section>`)}`,
     aksi: {
       terima: async d => { await panggil('atur_mitra', { p_id: +d.id, p_terima: true }); return [null, 'Toko disetujui.']; },
       tolak: async d => { await panggil('atur_mitra', { p_id: +d.id, p_terima: false, p_catatan: d.catatan }); return [null, 'Toko ditolak. Produknya tidak tampil.', 'info']; },
